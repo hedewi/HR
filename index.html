@@ -1,0 +1,896 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#0b7a5c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="حضور الصيدلية">
+<meta name="mobile-web-app-capable" content="yes">
+<title>نظام حضور الصيدلية</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+// إنشاء أيقونة و Manifest مدمج (Inline PWA) لتثبيت الصفحة كتطبيق بدون ملفات إضافية
+(function(){
+  const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="42" fill="#0b7a5c"/><text x="96" y="122" font-size="96" text-anchor="middle">💊</text></svg>`;
+  const iconUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(iconSvg);
+  const linkIcon = document.createElement('link');
+  linkIcon.rel = 'apple-touch-icon';
+  linkIcon.href = iconUrl;
+  document.head.appendChild(linkIcon);
+
+  const manifest = {
+    name: 'نظام حضور الصيدلية',
+    short_name: 'حضور الصيدلية',
+    start_url: location.href,
+    display: 'standalone',
+    background_color: '#0b7a5c',
+    theme_color: '#0b7a5c',
+    orientation: 'portrait',
+    icons: [{src: iconUrl, sizes: '192x192', type: 'image/svg+xml', purpose: 'any maskable'}]
+  };
+  const mLink = document.createElement('link');
+  mLink.rel = 'manifest';
+  mLink.href = 'data:application/manifest+json;charset=utf-8,' + encodeURIComponent(JSON.stringify(manifest));
+  document.head.appendChild(mLink);
+})();
+</script>
+<style>
+:root{
+  --bg:#f0f4f3;--bg2:#e3ece9;--card:#ffffff;--ink:#0f2922;--muted:#526e66;
+  --primary:#0b7a5c;--primary-hover:#085f47;--primary-soft:#e6f4ef;
+  --accent:#2563eb;--accent-soft:#eff6ff;
+  --warn:#d97706;--warn-soft:#fef3c7;
+  --red:#dc2626;--red-soft:#fee2e2;
+  --line:#d7e3df;--shadow:0 4px 18px rgba(15,41,34,.07);
+  --radius:16px;color-scheme:light;
+}
+@media(prefers-color-scheme:dark){
+  :root{
+    --bg:#0b1412;--bg2:#101e1b;--card:#142521;--ink:#eaf4f0;--muted:#8fb0a5;
+    --primary:#18a87f;--primary-hover:#1fc294;--primary-soft:rgba(24,168,127,.14);
+    --accent:#60a5fa;--accent-soft:rgba(96,165,250,.14);
+    --warn:#fbbf24;--warn-soft:rgba(251,191,36,.14);
+    --red:#f87171;--red-soft:rgba(248,113,113,.14);
+    --line:#233d36;--shadow:0 6px 24px rgba(0,0,0,.35);
+    color-scheme:dark;
+  }
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{
+  margin:0;background:radial-gradient(circle at top right,var(--bg2),var(--bg));
+  color:var(--ink);font:15px/1.6 'Cairo',Tahoma,sans-serif;
+  padding:14px 12px 48px;min-height:100vh;
+}
+.wrap{max-width:740px;margin:0 auto}
+header.top{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  background:linear-gradient(135deg,#0b7a5c,#0d9488);
+  color:#fff;padding:16px 18px;border-radius:var(--radius);
+  margin-bottom:14px;box-shadow:0 8px 24px rgba(11,122,92,.25);
+}
+header.top .brand{display:flex;align-items:center;gap:10px}
+header.top .logo{
+  width:42px;height:42px;border-radius:12px;background:rgba(255,255,255,.18);
+  display:grid;place-items:center;font-size:22px;backdrop-filter:blur(4px);
+}
+header.top h1{font-size:19px;margin:0;font-weight:800;line-height:1.2}
+header.top small{opacity:.9;font-size:12px;display:block}
+.badge{
+  display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:99px;
+  font-size:12px;font-weight:700;white-space:nowrap;
+}
+.b-ok{background:var(--primary-soft);color:var(--primary)}
+.b-warn{background:var(--warn-soft);color:var(--warn)}
+.b-red{background:var(--red-soft);color:var(--red)}
+.b-info{background:var(--accent-soft);color:var(--accent)}
+
+.c{
+  background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+  padding:16px;margin-bottom:12px;box-shadow:var(--shadow);
+}
+.c h2,.c h3{margin:0 0 12px;font-size:16px;font-weight:800;display:flex;align-items:center;gap:8px}
+.grid{display:grid;gap:10px}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.g4{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(min-width:560px){.g4{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+.kpi{
+  background:var(--bg);border:1px solid var(--line);border-radius:14px;
+  padding:12px;text-align:center;transition:transform .15s ease;
+}
+.kpi:hover{transform:translateY(-2px)}
+.kpi .val{font-size:21px;font-weight:800;color:var(--primary);line-height:1.3}
+.kpi.warn .val{color:var(--warn)}
+.kpi.red .val{color:var(--red)}
+.kpi.info .val{color:var(--accent)}
+.kpi .lbl{font-size:12px;color:var(--muted);font-weight:600}
+
+label.f{display:block;font-size:12px;font-weight:700;color:var(--muted);margin:6px 0 2px}
+input,select{
+  font:inherit;width:100%;padding:10px 12px;margin:2px 0 8px;
+  border-radius:11px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);
+  transition:border-color .15s,box-shadow .15s;
+}
+input:focus,select:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft)}
+
+button{
+  font:inherit;font-weight:700;width:100%;padding:11px 14px;margin:4px 0;
+  border-radius:12px;border:0;cursor:pointer;background:var(--primary);color:#fff;
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  transition:transform .1s ease,background .15s ease,box-shadow .15s ease;
+  box-shadow:0 3px 10px rgba(11,122,92,.2);
+}
+button:hover{background:var(--primary-hover)}
+button:active{transform:scale(.97)}
+button.red{background:var(--red);box-shadow:0 3px 10px rgba(220,38,38,.22)}
+button.red:hover{filter:brightness(.93)}
+button.ghost{background:var(--bg);color:var(--ink);border:1.5px solid var(--line);box-shadow:none}
+button.ghost:hover{background:var(--primary-soft);border-color:var(--primary);color:var(--primary)}
+button.amber{background:var(--warn);box-shadow:0 3px 10px rgba(217,119,6,.22)}
+button.sm{padding:7px 10px;font-size:13px;border-radius:10px}
+button.big{
+  font-size:20px;padding:22px;border-radius:16px;
+  box-shadow:0 8px 20px rgba(11,122,92,.28);
+}
+button.big.red{box-shadow:0 8px 20px rgba(220,38,38,.28)}
+
+.row{display:flex;gap:8px;align-items:center}.row>*{flex:1}
+nav.tabs{
+  display:grid;grid-template-columns:repeat(6,1fr);gap:4px;
+  background:var(--card);padding:6px;border-radius:14px;
+  border:1px solid var(--line);margin-bottom:12px;box-shadow:var(--shadow);
+}
+nav.tabs button{
+  background:transparent;color:var(--muted);box-shadow:none;margin:0;
+  padding:8px 2px;font-size:11px;border-radius:10px;flex-direction:column;gap:2px;
+}
+nav.tabs button .ic{font-size:17px;line-height:1}
+nav.tabs button.on{
+  background:var(--primary);color:#fff;box-shadow:0 3px 10px rgba(11,122,92,.25);
+}
+
+.task-item{
+  display:flex;align-items:center;gap:10px;padding:9px 10px;margin:6px 0;
+  background:var(--bg);border-radius:11px;border:1px solid var(--line);cursor:pointer;
+}
+.task-item input[type=checkbox]{width:20px;height:20px;margin:0;accent-color:var(--primary);flex:0 0 auto}
+.task-item.done{opacity:.7;text-decoration:line-through}
+
+.chart-box{position:relative;height:230px;width:100%;margin-top:8px}
+.w{overflow-x:auto;border-radius:12px;border:1px solid var(--line)}
+table{border-collapse:collapse;width:100%;font-size:13px;background:var(--card)}
+th{background:var(--primary-soft);color:var(--primary);font-weight:800;padding:9px 8px;white-space:nowrap;text-align:right}
+td{border-top:1px solid var(--line);padding:8px;white-space:nowrap}
+tr:hover td{background:var(--bg)}
+
+.emp-card{
+  display:flex;flex-direction:column;gap:8px;padding:12px;
+  background:var(--bg);border:1px solid var(--line);border-radius:13px;margin-bottom:8px;
+}
+.emp-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.empty{text-align:center;color:var(--muted);padding:16px;font-size:13px}
+small{color:var(--muted)}
+.divider{height:1px;background:var(--line);margin:10px 0}
+.toast{
+  position:fixed;bottom:18px;left:50%;transform:translateX(-50%);
+  background:#0f2922;color:#fff;padding:10px 18px;border-radius:99px;
+  font-size:13px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.3);
+  z-index:999;opacity:0;pointer-events:none;transition:opacity .2s ease;
+}
+.toast.show{opacity:1}
+
+/* شريط التنبيه الصوتي والتثبيت */
+.pwa-bar{
+  display:flex;gap:8px;align-items:center;justify-content:space-between;
+  background:var(--accent-soft);border:1px solid var(--accent);color:var(--ink);
+  padding:10px 12px;border-radius:14px;margin-bottom:12px;font-size:13px;
+}
+.pwa-bar button{width:auto;margin:0;padding:6px 12px;font-size:12px;background:var(--accent);box-shadow:none}
+.alarm-banner{
+  position:fixed;inset:0;background:rgba(220,38,38,.94);color:#fff;z-index:1000;
+  display:none;flex-direction:column;align-items:center;justify-content:center;
+  text-align:center;padding:24px;animation:pulseBg 1s infinite alternate;
+}
+.alarm-banner.show{display:flex}
+.alarm-banner h2{font-size:26px;margin:10px 0;font-weight:800}
+.alarm-banner p{font-size:16px;margin:0 0 22px;opacity:.95}
+.alarm-banner button{max-width:260px;background:#fff;color:#dc2626;font-size:17px;padding:14px 20px}
+@keyframes pulseBg{from{background:rgba(185,28,28,.95)}to{background:rgba(239,68,68,.98)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <div class="logo">💊</div>
+      <div>
+        <h1>حضور الصيدلية</h1>
+        <small id="subDate"></small>
+      </div>
+    </div>
+    <span id="roleBadge" class="badge" style="background:rgba(255,255,255,.2);color:#fff">متصل</span>
+  </header>
+
+  <div id="installBar" class="pwa-bar" style="display:none">
+    <span>📲 ثبّت البرنامج كتطبيق على شاشة موبايلك</span>
+    <button onclick="installPWA()">تثبيت الآن</button>
+  </div>
+
+  <div id="app"><div class="c empty">⏳ جاري التحميل…</div></div>
+</div>
+
+<div id="alarmOverlay" class="alarm-banner">
+  <div style="font-size:64px">🚨</div>
+  <h2 id="alarmTitle">تنبيه! أنت خارج الصيدلية</h2>
+  <p id="alarmDesc">لقد تجاوزت المسافة المسموحة (50 متر). يرجى العودة فوراً.</p>
+  <button onclick="stopAlarm(true)">🔇 إيقاف التنبيه الصوتي</button>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+const URL_DB='https://pharmacy-6c091-default-rtdb.europe-west1.firebasedatabase.app/pharmacy';
+const $=id=>document.getElementById(id),V=id=>$(id)?$(id).value.trim():'';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let D={},me=null,boss=false,tab='today',month=ymd(new Date).slice(0,7);
+let charts=[],geoTimer=null,lastGeoStatus=null;
+let dev;try{dev=localStorage.hrDev||(localStorage.hrDev=Math.random().toString(36).slice(2));me=localStorage.hrMe||null}catch(e){dev='x'}
+
+// --- نظام تثبيت التطبيق (PWA) ---
+let deferredPrompt=null;
+window.addEventListener('beforeinstallprompt',e=>{
+  e.preventDefault();
+  deferredPrompt=e;
+  const bar=$('installBar');
+  if(bar)bar.style.display='flex';
+});
+async function installPWA(){
+  if(deferredPrompt){
+    deferredPrompt.prompt();
+    const {outcome}=await deferredPrompt.userChoice;
+    deferredPrompt=null;
+    if(outcome==='accepted')$('installBar').style.display='none';
+  }else{
+    alert('لتثبيت التطبيق:\n• أندرويد (Chrome): اضغط الثلاث نقاط ← إضافة إلى الشاشة الرئيسية\n• آيفون (Safari): اضغط زر المشاركة ← إضافة إلى الشاشة الرئيسية');
+  }
+}
+
+// --- نظام التنبيه الصوتي القوي (Web Audio Siren + اهتزاز) ---
+let audioCtx=null,alarmInterval=null,alarmMutedUntil=0,soundEnabled=false;
+function unlockAudio(){
+  try{
+    if(!audioCtx)audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+    if(audioCtx.state==='suspended')audioCtx.resume();
+    soundEnabled=true;
+  }catch(e){}
+}
+document.addEventListener('click',unlockAudio,{once:false});
+document.addEventListener('touchstart',unlockAudio,{once:false});
+
+function playSirenBurst(){
+  try{
+    unlockAudio();
+    if(!audioCtx)return;
+    const now=audioCtx.currentTime;
+    const osc=audioCtx.createOscillator();
+    const gain=audioCtx.createGain();
+    osc.type='sawtooth';
+    osc.frequency.setValueAtTime(750,now);
+    osc.frequency.linearRampToValueAtTime(1450,now+0.35);
+    osc.frequency.linearRampToValueAtTime(750,now+0.7);
+    gain.gain.setValueAtTime(0.001,now);
+    gain.gain.linearRampToValueAtTime(0.9,now+0.05);
+    gain.gain.linearRampToValueAtTime(0.9,now+0.65);
+    gain.gain.linearRampToValueAtTime(0.001,now+0.72);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now+0.75);
+    if(navigator.vibrate)navigator.vibrate([400,150,400,150,400]);
+  }catch(e){}
+}
+
+function triggerAlarm(title,desc,force){
+  if(!force && Date.now()<alarmMutedUntil)return;
+  $('alarmTitle').textContent=title;
+  $('alarmDesc').textContent=desc;
+  $('alarmOverlay').classList.add('show');
+  if(!alarmInterval){
+    playSirenBurst();
+    alarmInterval=setInterval(playSirenBurst,1200);
+  }
+}
+
+function stopAlarm(mute3min){
+  if(alarmInterval){clearInterval(alarmInterval);alarmInterval=null}
+  $('alarmOverlay').classList.remove('show');
+  if(mute3min)alarmMutedUntil=Date.now()+3*60000;
+}
+
+function testAlarm(){
+  unlockAudio();
+  triggerAlarm('🔊 اختبار التنبيه الصوتي','هذا هو صوت التنبيه القوي الذي سيعمل عند تجاوز المسافة المسموحة أو إغلاق GPS.',true);
+}
+
+function ymd(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+const tm=t=>t?new Date(t).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'}):'—';
+function showToast(msg){const t=$('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2500)}
+function updateHeader(){
+  $('subDate').textContent=new Date().toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  $('roleBadge').textContent=boss?'👑 المدير':(me&&D.emp?.[me]?'👤 '+D.emp[me].name:'🔐 تسجيل الدخول');
+}
+function clearCharts(){for(const c of charts){try{c.destroy()}catch(e){}}charts=[]}
+
+async function db(path,method='GET',body){
+  const r=await fetch(URL_DB+path+'.json',{method,body:body===undefined?undefined:JSON.stringify(body)});
+  if(!r.ok)throw Error('تعذر الاتصال بقاعدة البيانات ('+r.status+')');
+  return r.json();
+}
+async function load(){
+  D=await db('')||{};
+  for(const k of['cfg','emp','att','tasks','req','out','gpsoff'])D[k]=D[k]||{};
+  render();
+}
+async function save(p,m,b,msg){
+  try{await db(p,m,b);if(msg)showToast(msg);await load()}catch(e){alert(e.message)}
+}
+
+function period(p){const d=new Date;if(p=='m')return ymd(d).slice(0,7);if(p=='w')d.setDate(d.getDate()-(d.getDay()+1)%7);return ymd(d)}
+const PN={d:'يومية',w:'أسبوعية',m:'شهرية'};
+
+function isDark(){return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches}
+function chartColors(){return{ink:isDark()?'#e6f2ee':'#0f2922',grid:isDark()?'rgba(255,255,255,.08)':'rgba(15,41,34,.08)'}}
+
+function fmtMin(m){
+  m=Math.round(m||0);
+  if(m<=0)return '0 د';
+  const h=Math.floor(m/60),mm=m%60;
+  return h?(mm?`${h} س ${mm} د`:`${h} س`):`${mm} د`;
+}
+
+// تتبع الخروج عن نطاق 50 متر + تتبع إغلاق GPS + إطلاق تنبيه صوتي قوي
+function stopGeoTrack(){if(geoTimer){clearInterval(geoTimer);geoTimer=null}}
+function startGeoTrack(){
+  stopGeoTrack();
+  if(!me||boss||!openRec(me)||!D.cfg?.lat)return;
+  const check=async()=>{
+    const o=openRec(me);
+    if(!me||boss||!o||!D.cfg?.lat)return stopGeoTrack();
+    const outPath=`/out/${o.k.slice(0,7)}/${me}/${o.k.slice(8)}`;
+    const offPath=`/gpsoff/${o.k.slice(0,7)}/${me}/${o.k.slice(8)}`;
+    const curOut=D.out?.[o.k.slice(0,7)]?.[me]?.[o.k.slice(8)]||{};
+    const curOff=D.gpsoff?.[o.k.slice(0,7)]?.[me]?.[o.k.slice(8)]||{};
+    try{
+      const c=await pos();
+      const m=dist(D.cfg,c);
+      const radius=+D.cfg.r||50;
+      const isOut=m>radius;
+      lastGeoStatus={m:Math.round(m),isOut,gpsOff:false,at:Date.now()};
+
+      // إذا كان الـ GPS مقفولاً سابقاً ثم فُتح الآن: احسب المدة وسجّلها
+      if(curOff.curStart){
+        const mins=Math.max(1,Math.round((Date.now()-curOff.curStart)/60000));
+        const totalMin=(+curOff.totalMin||0)+mins;
+        const count=(+curOff.count||0)+1;
+        await db(offPath,'PATCH',{curStart:null,totalMin,count});
+        showToast(`📡 عاد الـ GPS للعمل — مدة الإغلاق: ${mins} د`);
+        await load();
+      }
+
+      if(isOut){
+        if(!curOut.curStart){
+          await db(outPath,'PATCH',{curStart:Date.now(),lastDist:Math.round(m)});
+          await load();
+        }
+        triggerAlarm(
+          '🚨 تحذير! أنت خارج الصيدلية',
+          `المسافة الحالية: ${Math.round(m)} متر (المسموح ${radius} متر). يتم الآن احتساب وقت الخروج.`,
+          false
+        );
+      }else{
+        stopAlarm(false);
+        if(curOut.curStart){
+          const mins=Math.max(1,Math.round((Date.now()-curOut.curStart)/60000));
+          const totalMin=(+curOut.totalMin||0)+mins;
+          const count=(+curOut.count||0)+1;
+          await db(outPath,'PATCH',{curStart:null,totalMin,count,lastDist:Math.round(m)});
+          showToast(`✅ عدت للصيدلية — تم تسجيل ${mins} د بالخارج`);
+          await load();
+        }
+      }
+    }catch(e){
+      // تعذر الحصول على الموقع -> GPS مقفول أو مرفوض
+      lastGeoStatus={gpsOff:true,at:Date.now()};
+      if(!curOff.curStart){
+        await db(offPath,'PATCH',{curStart:Date.now()});
+        await load();
+      }
+      triggerAlarm(
+        '📵 تنبيه! الـ GPS مقفول',
+        'تم إغلاق الموقع الجغرافي (GPS) أو سحب الصلاحية. يتم الآن احتساب مدة إغلاق الـ GPS حتى إعادة تشغيله.',
+        false
+      );
+    }
+  };
+  check();
+  geoTimer=setInterval(check,45000);
+}
+
+// إعادة الفحص فور عودة الموظف للتطبيق
+document.addEventListener('visibilitychange',()=>{
+  if(!document.hidden && me && !boss && openRec(me))startGeoTrack();
+});
+
+function render(){
+  clearCharts();
+  updateHeader();
+  const A=$('app');
+  if(!D.cfg.pin){
+    stopGeoTrack();
+    A.innerHTML=`<div class="c">
+      <h2>🛠️ أول تشغيل: إعداد رقم المدير</h2>
+      <label class="f">اختر رقماً سرياً للمدير</label>
+      <input id="np" type="password" inputmode="numeric" placeholder="مثال: 1234">
+      <button onclick="V('np')&&save('/cfg','PATCH',{pin:V('np'),r:50},'تم حفظ رقم المدير بنجاح')">💾 حفظ وبدء الاستخدام</button>
+    </div>`;
+    return;
+  }
+  if(boss){stopGeoTrack();stopAlarm(false);return admin();}
+  const u=D.emp[me];
+  if(!u){
+    stopGeoTrack();stopAlarm(false);
+    const empOpts=Object.entries(D.emp).map(([i,e])=>`<option value="${i}">${esc(e.name)}</option>`).join('');
+    A.innerHTML=`
+    <div class="c">
+      <h2>👤 دخول العامل</h2>
+      ${empOpts?`<label class="f">اختر اسمك</label><select id="who">${empOpts}</select>
+      <label class="f">الرقم السري</label><input id="pin" type="password" inputmode="numeric" placeholder="أدخل الرقم السري">
+      <button onclick="unlockAudio();login()">🚪 تسجيل الدخول</button>`:`<div class="empty">لا يوجد موظفين مسجلين بعد. ادخل كمدير لإضافة العاملين.</div>`}
+    </div>
+    <div class="c">
+      <h2>👑 دخول المدير</h2>
+      <label class="f">رقم المدير السري</label>
+      <input id="bp" type="password" inputmode="numeric" placeholder="أدخل رقم المدير">
+      <button class="ghost" onclick="if(V('bp')==D.cfg.pin){boss=true;tab='today';render()}else alert('رقم خطأ')">🔓 فتح لوحة المدير</button>
+    </div>`;
+    return;
+  }
+  const o=openRec(me),today=(D.att[ymd(new Date).slice(0,7)]?.[me]||{})[ymd(new Date).slice(8)];
+  const tasks=Object.entries(D.tasks).filter(([,t])=>t.e=='all'||t.e==me);
+  const myS=stats(me);
+  const doneCount=tasks.filter(([,t])=>t.done?.[period(t.p)+'_'+me]).length;
+  const radius=+D.cfg.r||50;
+  const curOut=o?D.out?.[o.k.slice(0,7)]?.[me]?.[o.k.slice(8)]:null;
+  const curOff=o?D.gpsoff?.[o.k.slice(0,7)]?.[me]?.[o.k.slice(8)]:null;
+  const outLiveMin=curOut?.curStart?Math.round((Date.now()-curOut.curStart)/60000):0;
+  const offLiveMin=curOff?.curStart?Math.round((Date.now()-curOff.curStart)/60000):0;
+
+  A.innerHTML=`
+  <div class="c">
+    <div class="emp-head" style="margin-bottom:10px">
+      <h2 style="margin:0">👋 أهلاً ${esc(u.name)}</h2>
+      <span class="badge ${o?'b-ok':(today?.out?'b-info':'b-warn')}">${o?'🟢 حاضر الآن':(today?.out?'✅ انتهى اليوم':'⏳ لم يسجل')}</span>
+    </div>
+    <div style="margin-bottom:8px;font-size:12px;color:var(--muted)">
+      ⏰ مواعيدك: <b>${u.start||'09:00'}</b> ← <b>${u.end||'17:00'}</b>
+      ${D.cfg.lat?` | 📍 نطاق الصيدلية: <b>${radius} م</b>`:''}
+    </div>
+    ${curOff?.curStart?`<div class="badge b-red" style="margin-bottom:8px;width:100%;justify-content:center">📵 الـ GPS مقفول الآن (${offLiveMin} د)</div>`:''}
+    ${curOut?.curStart?`<div class="badge b-red" style="margin-bottom:8px;width:100%;justify-content:center">⚠️ خارج الصيدلية الآن (${outLiveMin} د) — المسافة: ${curOut.lastDist||'>'+radius} م</div>`:''}
+    ${o?`<div style="text-align:center;margin-bottom:8px"><small>وقت الدخول: <b>${tm(o.r.in)}</b></small></div>
+      <button class="big red" onclick="punch()">🚪 تسجيل انصراف</button>`
+      :(today?.out?`<div class="kpi info"><div class="val">${tm(today.in)} ← ${tm(today.out)}</div><div class="lbl">تم تسجيل حضور وانصراف اليوم</div></div>`
+      :`<button class="big" onclick="unlockAudio();punch()">✅ تسجيل حضور</button>`)}
+    <div class="row" style="margin-top:8px">
+      <button class="ghost sm" onclick="testAlarm()">🔊 اختبار التنبيه الصوتي</button>
+      <button class="ghost sm" onclick="installPWA()">📲 تثبيت التطبيق</button>
+    </div>
+  </div>
+
+  <div class="c">
+    <h3>📊 ملخص أدائك الشهري (${month})</h3>
+    <div class="grid g4">
+      <div class="kpi"><div class="val">${myS.days}</div><div class="lbl">أيام الحضور</div></div>
+      <div class="kpi info"><div class="val">${myS.h}</div><div class="lbl">ساعات بالصيدلية</div></div>
+      <div class="kpi warn"><div class="val">${fmtMin(myS.outMin)}</div><div class="lbl">خارج +${radius}م</div></div>
+      <div class="kpi red"><div class="val">${fmtMin(myS.gpsOffMin)}</div><div class="lbl">GPS مقفول</div></div>
+    </div>
+  </div>
+
+  ${['d','w','m'].map(p=>{
+    const list=tasks.filter(([,t])=>t.p==p);
+    return `<div class="c"><h3>📋 مهام ${PN[p]}</h3>${list.map(([i,t])=>{
+      const k=period(p)+'_'+me,ok=t.done?.[k];
+      return `<label class="task-item ${ok?'done':''}"><input type="checkbox" ${ok?'checked':''} onchange="save('/tasks/${i}/done/${k}','PUT',this.checked||null,'تم تحديث المهمة')"><span>${esc(t.t)}</span></label>`;
+    }).join('')||'<div class="empty">لا توجد مهام</div>'}</div>`;
+  }).join('')}
+
+  <div class="c">
+    <h3>📈 نسبة إنجاز مهامك</h3>
+    <div class="chart-box" style="height:170px"><canvas id="empTaskChart"></canvas></div>
+  </div>
+
+  <div class="c">
+    <h3>📝 طلب جديد</h3>
+    <div class="row">
+      <select id="rt"><option>إجازة</option><option>إذن</option><option>سلفة</option></select>
+      <input id="rv" type="number" placeholder="المبلغ / الأيام / الساعات">
+    </div>
+    <input id="rn" placeholder="التاريخ والسبب">
+    <button onclick="addReq(me,'معلق')">📨 إرسال الطلب</button>
+    <div class="divider"></div>
+    ${Object.values(D.req).filter(r=>r.e==me).slice(-5).reverse().map(r=>`
+      <div class="emp-head" style="padding:4px 0">
+        <small><b>${r.type}</b> ${esc(r.val||'')} — ${esc(r.note)}</small>
+        <span class="badge ${r.status=='مقبول'?'b-ok':(r.status=='مرفوض'?'b-red':'b-warn')}">${r.status}</span>
+      </div>`).join('')||'<div class="empty">لا توجد طلبات سابقة</div>'}
+  </div>
+
+  <div class="c">${report([me])}</div>
+  <button class="red" onclick="me=null;stopGeoTrack();stopAlarm(false);try{delete localStorage.hrMe}catch(e){};render()">🚪 خروج من الحساب</button>`;
+
+  startGeoTrack();
+
+  if(window.Chart){
+    const ctx=$('empTaskChart');
+    if(ctx){
+      charts.push(new Chart(ctx,{
+        type:'doughnut',
+        data:{labels:['مكتمل ('+doneCount+')','متبقي ('+(tasks.length-doneCount)+')'],
+          datasets:[{data:[doneCount,Math.max(0,tasks.length-doneCount)||(!doneCount?1:0)],
+          backgroundColor:['#0b7a5c',isDark()?'#233d36':'#e2ebe8'],borderWidth:0}]},
+        options:{responsive:true,maintainAspectRatio:false,cutout:'70%',
+          plugins:{legend:{position:'bottom',labels:{color:chartColors().ink,font:{family:'Cairo'}}}}}
+      }));
+    }
+  }
+}
+
+async function login(){
+  const i=V('who'),e=D.emp[i];
+  if(!e||V('pin')!=e.pin)return alert('الرقم السري خطأ');
+  if(e.dev&&e.dev!=dev)return alert('الحساب مربوط بموبايل آخر، راجع المدير');
+  me=i;try{localStorage.hrMe=i}catch(x){}
+  await save('/emp/'+i,'PATCH',{dev},'مرحباً '+e.name);
+}
+
+function openRec(id){
+  for(const back of[0,1]){
+    const d=new Date;d.setDate(d.getDate()-back);
+    const k=ymd(d),r=D.att[k.slice(0,7)]?.[id]?.[k.slice(8)];
+    if(r?.in&&!r.out&&Date.now()-r.in<18*36e5)return{k,r};
+  }
+}
+
+function pos(){return new Promise((ok,no)=>navigator.geolocation.getCurrentPosition(p=>ok(p.coords),()=>no(Error('فعّل الموقع (GPS) واسمح للمتصفح')),{enableHighAccuracy:true,timeout:15000,maximumAge:0}))}
+function dist(a,b){const R=Math.PI/180,x=(b.longitude-a.lng)*R*Math.cos(a.lat*R),y=(b.latitude-a.lat)*R;return Math.hypot(x,y)*6371000}
+async function punch(){
+  try{
+    await load();
+    if(!D.emp[me]||D.emp[me].dev!=dev){me=null;return render()}
+    const c=D.cfg;
+    const radius=+c.r||50;
+    if(c.lat){
+      const m=dist(c,await pos());
+      if(m>radius){
+        triggerAlarm('🚨 خارج نطاق الصيدلية','أنت بعيد عن الصيدلية بحوالي '+Math.round(m)+' متر (المسموح '+radius+' متر)',true);
+        return;
+      }
+    }
+    const o=openRec(me),k=o?o.k:ymd(new Date);
+    if(o){
+      stopAlarm(false);
+      const curOut=D.out?.[k.slice(0,7)]?.[me]?.[k.slice(8)];
+      if(curOut?.curStart){
+        const mins=Math.max(1,Math.round((Date.now()-curOut.curStart)/60000));
+        await db(`/out/${k.slice(0,7)}/${me}/${k.slice(8)}`,'PATCH',{curStart:null,totalMin:(+curOut.totalMin||0)+mins,count:(+curOut.count||0)+1});
+      }
+      const curOff=D.gpsoff?.[k.slice(0,7)]?.[me]?.[k.slice(8)];
+      if(curOff?.curStart){
+        const mins=Math.max(1,Math.round((Date.now()-curOff.curStart)/60000));
+        await db(`/gpsoff/${k.slice(0,7)}/${me}/${k.slice(8)}`,'PATCH',{curStart:null,totalMin:(+curOff.totalMin||0)+mins,count:(+curOff.count||0)+1});
+      }
+    }
+    await save(`/att/${k.slice(0,7)}/${me}/${k.slice(8)}`,'PATCH',{[o?'out':'in']:{'.sv':'timestamp'}},o?'تم تسجيل الانصراف':'تم تسجيل الحضور');
+  }catch(e){alert(e.message)}
+}
+
+function addReq(e,status){
+  const val=V('rv'),note=V('rn');
+  if(!val&&!note)return alert('اكتب التفاصيل');
+  save('/req','POST',{e,type:V('rt'),val,note,status,date:ymd(new Date)},'تم حفظ الطلب');
+}
+
+function stats(id){
+  const e=D.emp[id],s={days:0,h:0,late:0,lm:0,early:0,em:0,outMin:0,outCnt:0,gpsOffMin:0,gpsOffCnt:0,adv:0,ded:0,bon:0};
+  for(const [day,r] of Object.entries(D.att[month]?.[id]||{})){
+    if(!r?.in)continue;
+    s.days++;
+    if(r.out)s.h+=(r.out-r.in)/36e5;
+    const di=new Date(r.in),[h,m]=(e.start||'09:00').split(':');
+    const l=di.getHours()*60+di.getMinutes()-(h*60+ +m);
+    if(l>15){s.late++;s.lm+=l}
+    if(r.out && e.end){
+      const dout=new Date(r.out),[eh,em]=(e.end||'17:00').split(':');
+      const diff=(eh*60+ +em)-(dout.getHours()*60+dout.getMinutes());
+      if(diff>15){s.early++;s.em+=diff}
+    }
+    const orec=D.out?.[month]?.[id]?.[day];
+    if(orec){
+      s.outMin+=(+orec.totalMin||0)+(orec.curStart?Math.round((Date.now()-orec.curStart)/60000):0);
+      s.outCnt+=(+orec.count||0)+(orec.curStart?1:0);
+    }
+    const grec=D.gpsoff?.[month]?.[id]?.[day];
+    if(grec){
+      s.gpsOffMin+=(+grec.totalMin||0)+(grec.curStart?Math.round((Date.now()-grec.curStart)/60000):0);
+      s.gpsOffCnt+=(+grec.count||0)+(grec.curStart?1:0);
+    }
+  }
+  for(const r of Object.values(D.req))if(r.e==id&&r.date?.startsWith(month)&&r.status=='مقبول'){
+    const k={'سلفة':'adv','خصم':'ded','مكافأة':'bon'}[r.type];if(k)s[k]+=+r.val||0;
+  }
+  s.h=+s.h.toFixed(1);
+  s.net=(+e.salary||0)+s.bon-s.ded-s.adv;
+  return s;
+}
+
+function report(ids){
+  const radius=+D.cfg.r||50;
+  const H=['الاسم','أيام','ساعات بالصيدلية','خارج +'+radius+'م','GPS مقفول','مرات التأخير','دقائق التأخير','مرات انصراف مبكر','دقائق مبكر','سلف','خصم','مكافأة','الصافي'];
+  return `<h3>📑 تقرير الشهر التفصيلي</h3>
+  <input type="month" value="${month}" onchange="month=this.value;render()">
+  <div class="w"><table>
+    <tr>${H.map(h=>`<th>${h}</th>`).join('')}</tr>
+    ${ids.map(i=>{const s=stats(i);return`<tr>${[esc(D.emp[i].name),s.days,s.h,fmtMin(s.outMin)+' ('+s.outCnt+')',fmtMin(s.gpsOffMin)+' ('+s.gpsOffCnt+')',s.late,s.lm,s.early,s.em,s.adv,s.ded,s.bon,s.net].map(x=>`<td>${x}</td>`).join('')}</tr>`}).join('')}
+  </table></div>`;
+}
+
+async function changeAdminPin(){
+  const cur=V('cpin'),np=V('npin'),np2=V('npin2');
+  if(!cur||!np)return alert('أدخل كلمة السر الحالية والجديدة');
+  if(cur!=D.cfg.pin)return alert('كلمة السر الحالية غير صحيحة');
+  if(np!==np2)return alert('كلمة السر الجديدة غير متطابقة');
+  await save('/cfg','PATCH',{pin:np},'تم تغيير كلمة سر المدير بنجاح');
+}
+
+function admin(){
+  updateHeader();
+  const radius=+D.cfg.r||50;
+  const E=Object.entries(D.emp),opts=E.map(([i,e])=>`<option value="${i}">${esc(e.name)}</option>`).join('');
+  const T={today:['📊','اليوم'],emp:['👥','العاملين'],tasks:['📋','المهام'],req:['📝','الطلبات'],rep:['📈','التقرير'],cfg:['⚙️','الإعدادات']};
+  let h=`<nav class="tabs">${Object.entries(T).map(([k,[ic,v]])=>`<button class="${tab==k?'on':''}" onclick="tab='${k}';load()"><span class="ic">${ic}</span><span>${v}</span></button>`).join('')}</nav>`;
+
+  if(tab=='today'){
+    const k=ymd(new Date);
+    let present=0,left=0,absent=0;
+    const rows=E.map(([i,e])=>{
+      const r=openRec(i)?.r||D.att[k.slice(0,7)]?.[i]?.[k.slice(8)];
+      const orec=D.out?.[k.slice(0,7)]?.[i]?.[k.slice(8)];
+      const grec=D.gpsoff?.[k.slice(0,7)]?.[i]?.[k.slice(8)];
+      const outM=(+orec?.totalMin||0)+(orec?.curStart?Math.round((Date.now()-orec.curStart)/60000):0);
+      const offM=(+grec?.totalMin||0)+(grec?.curStart?Math.round((Date.now()-grec.curStart)/60000):0);
+      if(r?.in&&!r?.out)present++;else if(r?.out)left++;else absent++;
+      const statusBadge=r?.in&&!r?.out?(grec?.curStart?'<span class="badge b-red">GPS مقفول</span>':(orec?.curStart?'<span class="badge b-red">خارج النطاق</span>':'<span class="badge b-ok">حاضر</span>')):(r?.out?'<span class="badge b-info">انصرف</span>':'<span class="badge b-red">غائب</span>');
+      return `<tr><td><b>${esc(e.name)}</b></td><td>${statusBadge}</td><td>${r?tm(r.in):'—'}</td><td>${tm(r?.out)}</td><td>${outM?fmtMin(outM):'—'}</td><td>${offM?fmtMin(offM):'—'}</td></tr>`;
+    }).join('');
+    const pendingReq=Object.values(D.req).filter(r=>r.status=='معلق').length;
+
+    h+=`<div class="grid g4" style="margin-bottom:12px">
+      <div class="kpi"><div class="val">${present}</div><div class="lbl">حاضر الآن</div></div>
+      <div class="kpi info"><div class="val">${left}</div><div class="lbl">انصرفوا اليوم</div></div>
+      <div class="kpi red"><div class="val">${absent}</div><div class="lbl">غائب</div></div>
+      <div class="kpi warn"><div class="val">${pendingReq}</div><div class="lbl">طلبات معلقة</div></div>
+    </div>
+    <div class="c">
+      <h3>📊 توزيع الحضور اليوم</h3>
+      <div class="chart-box" style="height:200px"><canvas id="todayChart"></canvas></div>
+    </div>
+    <div class="c">
+      <h3>🕒 سجل حضور اليوم</h3>
+      ${E.length?`<div class="w"><table><tr><th>الاسم</th><th>الحالة</th><th>حضور</th><th>انصراف</th><th>خارج +${radius}م</th><th>GPS مقفول</th></tr>${rows}</table></div>`:'<div class="empty">لا يوجد موظفين مسجلين بعد</div>'}
+    </div>
+    <div class="c">
+      <h3>📍 موقع الصيدلية (GPS — نطاق ${radius} متر)</h3>
+      <p style="margin:0 0 8px"><small>${D.cfg.lat?'✅ تحديد المكان مفعّل (نطاق '+radius+' متر)':'⚠️ تحديد المكان غير مفعّل: اضغط وأنت داخل الصيدلية'}</small></p>
+      <button class="amber" onclick="setLoc()">📍 اجعل مكاني الحالي هو الصيدلية (${radius} م)</button>
+    </div>`;
+  }
+
+  if(tab=='emp'){
+    h+=`<div class="c">
+      <h3>➕ إضافة عامل جديد</h3>
+      <div class="row">
+        <div><label class="f">الاسم</label><input id="en" placeholder="اسم العامل"></div>
+        <div><label class="f">الرقم السري</label><input id="ep" inputmode="numeric" placeholder="مثال: 1111"></div>
+      </div>
+      <div class="row">
+        <div><label class="f">ميعاد الحضور</label><input id="et" type="time" value="09:00"></div>
+        <div><label class="f">ميعاد الانصراف</label><input id="eout" type="time" value="17:00"></div>
+      </div>
+      <label class="f">المرتب الشهري (ج.م)</label><input id="es" type="number" placeholder="0">
+      <button onclick="V('en')&&V('ep')?save('/emp','POST',{name:V('en'),pin:V('ep'),salary:V('es'),start:V('et'),end:V('eout')},'تم إضافة العامل'):alert('الاسم والرقم مطلوبين')">➕ إضافة العامل</button>
+    </div>
+    <div class="c">
+      <h3>👥 قائمة العاملين (${E.length})</h3>
+      ${E.map(([i,e])=>`<div class="emp-card">
+        <div class="emp-head">
+          <b>${esc(e.name)}</b>
+          <span class="badge ${e.dev?'b-ok':'b-warn'}">${e.dev?'📱 مربوط بموبايل':'غير مربوط'}</span>
+        </div>
+        <small>🔐 رقم: <b>${esc(e.pin)}</b> | ⏰ حضور: <b>${e.start||'09:00'}</b> | 🚪 انصراف: <b>${e.end||'17:00'}</b> | 💰 مرتب: <b>${e.salary||0} ج.م</b></small>
+        <div class="row">
+          <button class="ghost sm" onclick="save('/emp/${i}/dev','DELETE',undefined,'تم فك ربط الموبايل')">🔓 فك ربط الموبايل</button>
+          <button class="red sm" onclick="confirm('حذف العامل؟')&&save('/emp/${i}','DELETE',undefined,'تم حذف العامل')">🗑️ حذف</button>
+        </div>
+      </div>`).join('')||'<div class="empty">لا يوجد عاملين مسجلين</div>'}
+    </div>`;
+  }
+
+  if(tab=='tasks'){
+    h+=`<div class="c">
+      <h3>➕ إضافة مهمة جديدة</h3>
+      <input id="tt" placeholder="وصف المهمة">
+      <div class="row">
+        <select id="te"><option value="all">كل العاملين</option>${opts}</select>
+        <select id="tp"><option value="d">يومية</option><option value="w">أسبوعية</option><option value="m">شهرية</option></select>
+      </div>
+      <button onclick="V('tt')&&save('/tasks','POST',{t:V('tt'),e:V('te'),p:V('tp')},'تم إضافة المهمة')">➕ إضافة المهمة</button>
+    </div>
+    <div class="c">
+      <h3>📋 المهام الحالية</h3>
+      ${Object.entries(D.tasks).map(([i,t])=>`<div class="emp-card">
+        <div class="emp-head"><b>${esc(t.t)}</b><span class="badge b-info">${PN[t.p]}</span></div>
+        <div>${E.filter(([id])=>t.e=='all'||t.e==id).map(([id,e])=>`<span class="badge ${t.done?.[period(t.p)+'_'+id]?'b-ok':'b-warn'}" style="margin:2px">${t.done?.[period(t.p)+'_'+id]?'✅':'⬜'} ${esc(e.name)}</span>`).join('')}</div>
+        <button class="red sm" onclick="confirm('حذف المهمة؟')&&save('/tasks/${i}','DELETE',undefined,'تم حذف المهمة')">🗑️ حذف</button>
+      </div>`).join('')||'<div class="empty">لا توجد مهام مضافة</div>'}
+    </div>`;
+  }
+
+  if(tab=='req'){
+    h+=`<div class="c">
+      <h3>💰 تسجيل خصم / مكافأة / سلفة</h3>
+      <div class="row">
+        <select id="re">${opts}</select>
+        <select id="rt"><option>خصم</option><option>مكافأة</option><option>سلفة</option></select>
+      </div>
+      <div class="row">
+        <input id="rv" type="number" placeholder="المبلغ">
+        <input id="rn" placeholder="السبب">
+      </div>
+      <button onclick="V('re')&&addReq(V('re'),'مقبول')">💾 تسجيل مباشر</button>
+    </div>
+    <div class="c">
+      <h3>📝 آخر الطلبات</h3>
+      ${Object.entries(D.req).reverse().slice(0,30).map(([i,r])=>`<div class="emp-card">
+        <div class="emp-head">
+          <b>${esc(D.emp[r.e]?.name||'غير معروف')} — ${r.type} ${esc(r.val)}</b>
+          <span class="badge ${r.status=='مقبول'?'b-ok':(r.status=='مرفوض'?'b-red':'b-warn')}">${r.status}</span>
+        </div>
+        <small>${esc(r.note)} | ${r.date}</small>
+        ${r.status=='معلق'?`<div class="row">
+          <button class="sm" onclick="save('/req/${i}','PATCH',{status:'مقبول'},'تم قبول الطلب')">✅ قبول</button>
+          <button class="red sm" onclick="save('/req/${i}','PATCH',{status:'مرفوض'},'تم رفض الطلب')">❌ رفض</button>
+        </div>`:''}
+      </div>`).join('')||'<div class="empty">لا توجد طلبات</div>'}
+    </div>`;
+  }
+
+  if(tab=='rep'){
+    const ids=E.map(x=>x[0]);
+    h+=`<div class="c">
+      <h3>📊 ساعات العمل داخل الصيدلية (${month})</h3>
+      <div class="chart-box"><canvas id="repHoursChart"></canvas></div>
+    </div>
+    <div class="c">
+      <h3>⚠️ الوقت خارج نطاق ${radius} متر بالدقائق (${month})</h3>
+      <div class="chart-box"><canvas id="repOutChart"></canvas></div>
+    </div>
+    <div class="c">
+      <h3>📵 مدة إغلاق الـ GPS بالدقائق (${month})</h3>
+      <div class="chart-box"><canvas id="repGpsOffChart"></canvas></div>
+    </div>
+    <div class="c">
+      <h3>💰 صافي المرتبات (${month})</h3>
+      <div class="chart-box"><canvas id="repNetChart"></canvas></div>
+    </div>
+    <div class="c">${report(ids)}</div>`;
+  }
+
+  if(tab=='cfg'){
+    h+=`<div class="c">
+      <h3>🔐 تغيير كلمة سر المدير</h3>
+      <label class="f">كلمة السر الحالية</label>
+      <input id="cpin" type="password" inputmode="numeric" placeholder="أدخل كلمة السر الحالية">
+      <div class="row">
+        <div><label class="f">كلمة السر الجديدة</label><input id="npin" type="password" inputmode="numeric" placeholder="جديدة"></div>
+        <div><label class="f">تأكيد كلمة السر</label><input id="npin2" type="password" inputmode="numeric" placeholder="تأكيد"></div>
+      </div>
+      <button onclick="changeAdminPin()">💾 حفظ كلمة السر الجديدة</button>
+    </div>
+    <div class="c">
+      <h3>📍 إعدادات المسافة والموقع</h3>
+      <label class="f">نطاق التواجد المسموح حول الصيدلية (بالمتر)</label>
+      <input id="rad" type="number" value="${radius}">
+      <button class="ghost" onclick="save('/cfg','PATCH',{r:+V('rad')||50},'تم تحديث النطاق')">💾 حفظ المسافة</button>
+      <div class="divider"></div>
+      <button class="amber" onclick="setLoc()">📍 تحديث موقع الصيدلية الحالي (GPS)</button>
+      <button class="ghost" onclick="testAlarm()">🔊 اختبار التنبيه الصوتي القوي</button>
+    </div>`;
+  }
+
+  $('app').innerHTML=h+`<button class="red" onclick="boss=false;render()">🚪 خروج المدير</button>`;
+
+  if(window.Chart){
+    const cc=chartColors();
+    if(tab=='today'&&$('todayChart')){
+      const k=ymd(new Date);
+      let pr=0,lf=0,ab=0;
+      E.forEach(([i])=>{const r=openRec(i)?.r||D.att[k.slice(0,7)]?.[i]?.[k.slice(8)];if(r?.in&&!r?.out)pr++;else if(r?.out)lf++;else ab++;});
+      charts.push(new Chart($('todayChart'),{
+        type:'doughnut',
+        data:{labels:['حاضر الآن','انصرف','غائب'],datasets:[{data:[pr,lf,ab],backgroundColor:['#0b7a5c','#2563eb','#dc2626'],borderWidth:0}]},
+        options:{responsive:true,maintainAspectRatio:false,cutout:'62%',
+          plugins:{legend:{position:'bottom',labels:{color:cc.ink,font:{family:'Cairo'}}}}}
+      }));
+    }
+    if(tab=='rep'&&E.length){
+      const names=E.map(([,e])=>e.name);
+      const hours=E.map(([i])=>stats(i).h);
+      const outs=E.map(([i])=>stats(i).outMin);
+      const gpsOffs=E.map(([i])=>stats(i).gpsOffMin);
+      const nets=E.map(([i])=>stats(i).net);
+      if($('repHoursChart')){
+        charts.push(new Chart($('repHoursChart'),{
+          type:'bar',
+          data:{labels:names,datasets:[{label:'ساعات العمل',data:hours,backgroundColor:'#0b7a5c',borderRadius:8}]},
+          options:{responsive:true,maintainAspectRatio:false,
+            plugins:{legend:{display:false}},
+            scales:{x:{ticks:{color:cc.ink,font:{family:'Cairo'}},grid:{display:false}},y:{ticks:{color:cc.ink},grid:{color:cc.grid},beginAtZero:true}}}
+        }));
+      }
+      if($('repOutChart')){
+        charts.push(new Chart($('repOutChart'),{
+          type:'bar',
+          data:{labels:names,datasets:[{label:'دقائق خارج النطاق',data:outs,backgroundColor:'#d97706',borderRadius:8}]},
+          options:{responsive:true,maintainAspectRatio:false,
+            plugins:{legend:{display:false}},
+            scales:{x:{ticks:{color:cc.ink,font:{family:'Cairo'}},grid:{display:false}},y:{ticks:{color:cc.ink},grid:{color:cc.grid},beginAtZero:true}}}
+        }));
+      }
+      if($('repGpsOffChart')){
+        charts.push(new Chart($('repGpsOffChart'),{
+          type:'bar',
+          data:{labels:names,datasets:[{label:'دقائق إغلاق GPS',data:gpsOffs,backgroundColor:'#dc2626',borderRadius:8}]},
+          options:{responsive:true,maintainAspectRatio:false,
+            plugins:{legend:{display:false}},
+            scales:{x:{ticks:{color:cc.ink,font:{family:'Cairo'}},grid:{display:false}},y:{ticks:{color:cc.ink},grid:{color:cc.grid},beginAtZero:true}}}
+        }));
+      }
+      if($('repNetChart')){
+        charts.push(new Chart($('repNetChart'),{
+          type:'bar',
+          data:{labels:names,datasets:[{label:'الصافي (ج.م)',data:nets,backgroundColor:'#2563eb',borderRadius:8}]},
+          options:{responsive:true,maintainAspectRatio:false,
+            plugins:{legend:{display:false}},
+            scales:{x:{ticks:{color:cc.ink,font:{family:'Cairo'}},grid:{display:false}},y:{ticks:{color:cc.ink},grid:{color:cc.grid},beginAtZero:true}}}
+        }));
+      }
+    }
+  }
+}
+
+async function setLoc(){
+  try{
+    const p=await pos();
+    const r=+D.cfg.r||50;
+    await save('/cfg','PATCH',{lat:p.latitude,lng:p.longitude,r},'تم حفظ موقع الصيدلية (نطاق '+r+' م)');
+  }catch(e){alert(e.message)}
+}
+load().catch(e=>$('app').innerHTML='<div class="c empty">❌ '+esc(e.message)+'</div>');
+</script>
+</body>
+</html>
