@@ -183,6 +183,16 @@ small{color:var(--muted)}
 }
 .toast.show{opacity:1}
 
+/* جدول المواعيد الأسبوعية */
+.sched-grid{display:grid;gap:6px;margin:8px 0}
+.sched-row{
+  display:grid;grid-template-columns:72px 1fr 1fr auto;gap:6px;align-items:center;
+  background:var(--card);border:1px solid var(--line);padding:6px 8px;border-radius:10px;font-size:13px;
+}
+.sched-row input[type=time]{margin:0;padding:5px 6px;font-size:13px}
+.sched-row label{display:flex;align-items:center;gap:4px;font-size:12px;white-space:nowrap;cursor:pointer}
+.sched-row input[type=checkbox]{width:16px;height:16px;margin:0;accent-color:var(--red)}
+
 /* شريط التنبيه الصوتي والتثبيت */
 .pwa-bar{
   display:flex;gap:8px;align-items:center;justify-content:space-between;
@@ -238,6 +248,10 @@ const BRANCHES=[
   {id:'b1',name:'ابوشويكة'},
   {id:'b2',name:'حديوى'}
 ];
+const DAYS=[
+  {k:'6',n:'السبت'},{k:'0',n:'الأحد'},{k:'1',n:'الاثنين'},
+  {k:'2',n:'الثلاثاء'},{k:'3',n:'الأربعاء'},{k:'4',n:'الخميس'},{k:'5',n:'الجمعة'}
+];
 const bName=id=>(BRANCHES.find(b=>b.id===id)||BRANCHES[0]).name;
 const bCfg=id=>{
   const br=D.cfg?.branches?.[id];
@@ -247,9 +261,32 @@ const bCfg=id=>{
 };
 const empBrId=e=>e?.branch||'b1';
 
+// قراءة مواعيد اليوم المحدد لموظف (يدعم الجدول الأسبوعي المتغير + الميعاد الافتراضي)
+function empSched(e, dateObj){
+  const dow=String((dateObj||new Date()).getDay());
+  const ds=e?.week?.[dow];
+  if(ds)return{start:ds.start||e.start||'09:00',end:ds.end||e.end||'17:00',off:!!ds.off};
+  return{start:e?.start||'09:00',end:e?.end||'17:00',off:false};
+}
+
+// تحويل سجل اليوم إلى مصفوفة جلسات (يدعم الدخول والخروج المتعدد في نفس اليوم + التوافق مع السجلات القديمة)
+function getSessions(r){
+  if(!r)return[];
+  if(Array.isArray(r.sessions)&&r.sessions.length)return r.sessions;
+  if(r.in)return[{in:r.in,out:r.out||null,branch:r.branch||null}];
+  return[];
+}
+function getOpenSession(r){
+  const ss=getSessions(r);
+  for(let i=ss.length-1;i>=0;i--){
+    if(ss[i]?.in&&!ss[i]?.out&&Date.now()-ss[i].in<18*36e5)return{idx:i,s:ss[i],ss};
+  }
+  return null;
+}
+
 const $=id=>document.getElementById(id),V=id=>$(id)?$(id).value.trim():'';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-let D={},me=null,boss=false,tab='today',month=ymd(new Date).slice(0,7),branchFilter='all';
+let D={},me=null,boss=false,tab='today',month=ymd(new Date).slice(0,7),branchFilter='all',editSchedId=null;
 let charts=[],geoTimer=null,lastGeoStatus=null;
 let dev;try{dev=localStorage.hrDev||(localStorage.hrDev=Math.random().toString(36).slice(2));me=localStorage.hrMe||null}catch(e){dev='x'}
 
@@ -479,7 +516,10 @@ function render(){
     return;
   }
   const brId=empBrId(u),brName=bName(brId),bc=bCfg(brId),radius=+bc.r||50;
-  const o=openRec(me),today=(D.att[ymd(new Date).slice(0,7)]?.[me]||{})[ymd(new Date).slice(8)];
+  const o=openRec(me),todayKey=ymd(new Date);
+  const todayRec=D.att[todayKey.slice(0,7)]?.[me]?.[todayKey.slice(8)];
+  const todaySessions=getSessions(todayRec);
+  const todaySch=empSched(u,new Date());
   const tasks=Object.entries(D.tasks).filter(([,t])=>t.e=='all'||t.e==me);
   const myS=stats(me);
   const doneCount=tasks.filter(([,t])=>t.done?.[period(t.p)+'_'+me]).length;
@@ -492,22 +532,36 @@ function render(){
   <div class="c">
     <div class="emp-head" style="margin-bottom:10px">
       <h2 style="margin:0">👋 أهلاً ${esc(u.name)}</h2>
-      <span class="badge ${o?'b-ok':(today?.out?'b-info':'b-warn')}">${o?'🟢 حاضر الآن':(today?.out?'✅ انتهى اليوم':'⏳ لم يسجل')}</span>
+      <span class="badge ${o?'b-ok':(todaySessions.length?'b-info':'b-warn')}">${o?'🟢 حاضر الآن':(todaySessions.length?'✅ انصرف ('+todaySessions.length+' فترة)':'⏳ لم يسجل')}</span>
     </div>
     <div style="margin-bottom:8px;font-size:12px;color:var(--muted)">
-      🏪 الفرع: <b>${brName}</b> | ⏰ مواعيدك: <b>${u.start||'09:00'}</b> ← <b>${u.end||'17:00'}</b>
+      🏪 الفرع: <b>${brName}</b> | ⏰ مواعيد اليوم: <b>${todaySch.off?'راحة / إجازة':todaySch.start+' ← '+todaySch.end}</b>
       ${bc.lat!=null?` | 📍 نطاق الفرع: <b>${radius} م</b>`:' | ⚠️ موقع الفرع غير محدد'}
     </div>
     ${curOff?.curStart?`<div class="badge b-red" style="margin-bottom:8px;width:100%;justify-content:center">📵 الـ GPS مقفول الآن (${offLiveMin} د)</div>`:''}
     ${curOut?.curStart?`<div class="badge b-red" style="margin-bottom:8px;width:100%;justify-content:center">⚠️ خارج فرع ${brName} الآن (${outLiveMin} د) — المسافة: ${curOut.lastDist||'>'+radius} م</div>`:''}
-    ${o?`<div style="text-align:center;margin-bottom:8px"><small>وقت الدخول: <b>${tm(o.r.in)}</b></small></div>
+    ${o?`<div style="text-align:center;margin-bottom:8px"><small>بداية الفترة الحالية: <b>${tm(o.r.in)}</b></small></div>
       <button class="big red" onclick="punch()">🚪 تسجيل انصراف</button>`
-      :(today?.out?`<div class="kpi info"><div class="val">${tm(today.in)} ← ${tm(today.out)}</div><div class="lbl">تم تسجيل حضور وانصراف اليوم</div></div>`
-      :`<button class="big" onclick="unlockAudio();punch()">✅ تسجيل حضور</button>`)}
+      :`<button class="big" onclick="unlockAudio();punch()">${todaySessions.length?'🔄 تسجيل دخول مرة أخرى':'✅ تسجيل حضور'}</button>`}
+    ${todaySessions.length?`<div style="margin-top:8px;padding:8px 10px;background:var(--bg);border-radius:10px;font-size:12px">
+      <b>🕒 حركات اليوم (${todaySessions.length}):</b>
+      ${todaySessions.map((s,idx)=>`<div style="display:flex;justify-content:space-between;padding:2px 0"><span>فترة ${idx+1}</span><b>${tm(s.in)} ← ${s.out?tm(s.out):'مستمر'}</b></div>`).join('')}
+    </div>`:''}
     <div class="row" style="margin-top:8px">
       <button class="ghost sm" onclick="testAlarm()">🔊 اختبار التنبيه الصوتي</button>
       <button class="ghost sm" onclick="installPWA()">📲 تثبيت التطبيق</button>
     </div>
+  </div>
+
+  <div class="c">
+    <h3>📅 جدول مواعيدك الأسبوعي</h3>
+    <div class="w"><table>
+      <tr>${DAYS.map(d=>`<th>${d.n}</th>`).join('')}</tr>
+      <tr>${DAYS.map(d=>{
+        const sc=u.week?.[d.k]||{start:u.start||'09:00',end:u.end||'17:00',off:false};
+        return `<td>${sc.off?'<span class="badge b-red">إجازة</span>':`<small>${sc.start}<br>${sc.end}</small>`}</td>`;
+      }).join('')}</tr>
+    </table></div>
   </div>
 
   <div class="c">
@@ -581,12 +635,14 @@ function openRec(id){
   for(const back of[0,1]){
     const d=new Date;d.setDate(d.getDate()-back);
     const k=ymd(d),r=D.att[k.slice(0,7)]?.[id]?.[k.slice(8)];
-    if(r?.in&&!r.out&&Date.now()-r.in<18*36e5)return{k,r};
+    const op=getOpenSession(r);
+    if(op)return{k,r:op.s,idx:op.idx,ss:op.ss};
   }
 }
 
 function pos(){return new Promise((ok,no)=>navigator.geolocation.getCurrentPosition(p=>ok(p.coords),()=>no(Error('فعّل الموقع (GPS) واسمح للمتصفح')),{enableHighAccuracy:true,timeout:15000,maximumAge:0}))}
 function dist(a,b){const R=Math.PI/180,x=(b.longitude-a.lng)*R*Math.cos(a.lat*R),y=(b.latitude-a.lat)*R;return Math.hypot(x,y)*6371000}
+
 async function punch(){
   try{
     await load();
@@ -601,20 +657,31 @@ async function punch(){
       }
     }
     const o=openRec(me),k=o?o.k:ymd(new Date);
+    const attPath=`/att/${k.slice(0,7)}/${me}/${k.slice(8)}`;
+    const now=Date.now();
     if(o){
+      // تسجيل انصراف للجلسة المفتوحة الحالية
       stopAlarm(false);
       const curOut=D.out?.[k.slice(0,7)]?.[me]?.[k.slice(8)];
       if(curOut?.curStart){
-        const mins=Math.max(1,Math.round((Date.now()-curOut.curStart)/60000));
+        const mins=Math.max(1,Math.round((now-curOut.curStart)/60000));
         await db(`/out/${k.slice(0,7)}/${me}/${k.slice(8)}`,'PATCH',{curStart:null,totalMin:(+curOut.totalMin||0)+mins,count:(+curOut.count||0)+1});
       }
       const curOff=D.gpsoff?.[k.slice(0,7)]?.[me]?.[k.slice(8)];
       if(curOff?.curStart){
-        const mins=Math.max(1,Math.round((Date.now()-curOff.curStart)/60000));
+        const mins=Math.max(1,Math.round((now-curOff.curStart)/60000));
         await db(`/gpsoff/${k.slice(0,7)}/${me}/${k.slice(8)}`,'PATCH',{curStart:null,totalMin:(+curOff.totalMin||0)+mins,count:(+curOff.count||0)+1});
       }
+      const ss=o.ss.slice();
+      ss[o.idx]={...ss[o.idx],out:now};
+      await save(attPath,'PATCH',{in:ss[0].in,out:now,branch:brId,sessions:ss},'تم تسجيل الانصراف');
+    }else{
+      // تسجيل دخول جديد (أول مرة أو مرة ثانية في نفس اليوم)
+      const existing=D.att[k.slice(0,7)]?.[me]?.[k.slice(8)];
+      const ss=getSessions(existing).slice();
+      ss.push({in:now,out:null,branch:brId});
+      await save(attPath,'PATCH',{in:ss[0].in,out:null,branch:brId,sessions:ss},ss.length>1?'تم تسجيل دخول جديد في فرع '+brName:'تم تسجيل الحضور في فرع '+brName);
     }
-    await save(`/att/${k.slice(0,7)}/${me}/${k.slice(8)}`,'PATCH',{[o?'out':'in']:{'.sv':'timestamp'},branch:brId},o?'تم تسجيل الانصراف':'تم تسجيل الحضور في فرع '+brName);
   }catch(e){alert(e.message)}
 }
 
@@ -627,16 +694,25 @@ function addReq(e,status){
 function stats(id){
   const e=D.emp[id],s={days:0,h:0,late:0,lm:0,early:0,em:0,outMin:0,outCnt:0,gpsOffMin:0,gpsOffCnt:0,adv:0,ded:0,bon:0};
   for(const [day,r] of Object.entries(D.att[month]?.[id]||{})){
-    if(!r?.in)continue;
+    const ss=getSessions(r);
+    if(!ss.length)continue;
     s.days++;
-    if(r.out)s.h+=(r.out-r.in)/36e5;
-    const di=new Date(r.in),[h,m]=(e.start||'09:00').split(':');
-    const l=di.getHours()*60+di.getMinutes()-(h*60+ +m);
-    if(l>15){s.late++;s.lm+=l}
-    if(r.out && e.end){
-      const dout=new Date(r.out),[eh,em]=(e.end||'17:00').split(':');
-      const diff=(eh*60+ +em)-(dout.getHours()*60+dout.getMinutes());
-      if(diff>15){s.early++;s.em+=diff}
+    for(const sess of ss){
+      if(sess.in&&sess.out)s.h+=(sess.out-sess.in)/36e5;
+    }
+    const firstIn=ss[0].in;
+    const lastOut=ss[ss.length-1].out;
+    const dObj=new Date(firstIn);
+    const sc=empSched(e,dObj);
+    if(!sc.off){
+      const [h,m]=(sc.start||'09:00').split(':');
+      const l=dObj.getHours()*60+dObj.getMinutes()-(h*60+ +m);
+      if(l>15){s.late++;s.lm+=l}
+      if(lastOut && sc.end){
+        const dout=new Date(lastOut),[eh,em]=(sc.end||'17:00').split(':');
+        const diff=(eh*60+ +em)-(dout.getHours()*60+dout.getMinutes());
+        if(diff>15){s.early++;s.em+=diff}
+      }
     }
     const orec=D.out?.[month]?.[id]?.[day];
     if(orec){
@@ -675,6 +751,16 @@ async function changeAdminPin(){
   await save('/cfg','PATCH',{pin:np},'تم تغيير كلمة سر المدير بنجاح');
 }
 
+function saveWeekSched(empId){
+  const week={};
+  for(const d of DAYS){
+    const sEl=$(`ws_${empId}_${d.k}`),eEl=$(`we_${empId}_${d.k}`),oEl=$(`wo_${empId}_${d.k}`);
+    week[d.k]={start:sEl?sEl.value:'09:00',end:eEl?eEl.value:'17:00',off:oEl?oEl.checked:false};
+  }
+  editSchedId=null;
+  save('/emp/'+empId,'PATCH',{week},'تم حفظ جدول المواعيد الأسبوعي');
+}
+
 function branchFilterBar(){
   return `<div class="row" style="margin-bottom:10px">
     <button class="sm ${branchFilter=='all'?'':'ghost'}" onclick="branchFilter='all';render()">كل الفروع</button>
@@ -694,14 +780,17 @@ function admin(){
     const k=ymd(new Date);
     let present=0,left=0,absent=0;
     const rows=E.map(([i,e])=>{
-      const r=openRec(i)?.r||D.att[k.slice(0,7)]?.[i]?.[k.slice(8)];
+      const op=openRec(i);
+      const r=D.att[k.slice(0,7)]?.[i]?.[k.slice(8)];
+      const ss=getSessions(r);
       const orec=D.out?.[k.slice(0,7)]?.[i]?.[k.slice(8)];
       const grec=D.gpsoff?.[k.slice(0,7)]?.[i]?.[k.slice(8)];
       const outM=(+orec?.totalMin||0)+(orec?.curStart?Math.round((Date.now()-orec.curStart)/60000):0);
       const offM=(+grec?.totalMin||0)+(grec?.curStart?Math.round((Date.now()-grec.curStart)/60000):0);
-      if(r?.in&&!r?.out)present++;else if(r?.out)left++;else absent++;
-      const statusBadge=r?.in&&!r?.out?(grec?.curStart?'<span class="badge b-red">GPS مقفول</span>':(orec?.curStart?'<span class="badge b-red">خارج النطاق</span>':'<span class="badge b-ok">حاضر</span>')):(r?.out?'<span class="badge b-info">انصرف</span>':'<span class="badge b-red">غائب</span>');
-      return `<tr><td><b>${esc(e.name)}</b></td><td><span class="badge b-info">${bName(empBrId(e))}</span></td><td>${statusBadge}</td><td>${r?tm(r.in):'—'}</td><td>${tm(r?.out)}</td><td>${outM?fmtMin(outM):'—'}</td><td>${offM?fmtMin(offM):'—'}</td></tr>`;
+      if(op)present++;else if(ss.length)left++;else absent++;
+      const statusBadge=op?(grec?.curStart?'<span class="badge b-red">GPS مقفول</span>':(orec?.curStart?'<span class="badge b-red">خارج النطاق</span>':'<span class="badge b-ok">حاضر</span>')):(ss.length?'<span class="badge b-info">انصرف</span>':'<span class="badge b-red">غائب</span>');
+      const timesTxt=ss.length?ss.map(s=>`${tm(s.in)}←${s.out?tm(s.out):'الآن'}`).join(' | '):'—';
+      return `<tr><td><b>${esc(e.name)}</b></td><td><span class="badge b-info">${bName(empBrId(e))}</span></td><td>${statusBadge}</td><td>${timesTxt}</td><td>${outM?fmtMin(outM):'—'}</td><td>${offM?fmtMin(offM):'—'}</td></tr>`;
     }).join('');
     const pendingReq=Object.values(D.req).filter(r=>r.status=='معلق').length;
 
@@ -717,7 +806,7 @@ function admin(){
     </div>
     <div class="c">
       <h3>🕒 سجل حضور اليوم</h3>
-      ${E.length?`<div class="w"><table><tr><th>الاسم</th><th>الفرع</th><th>الحالة</th><th>حضور</th><th>انصراف</th><th>خارج النطاق</th><th>GPS مقفول</th></tr>${rows}</table></div>`:'<div class="empty">لا يوجد موظفين مسجلين في هذا الفرع</div>'}
+      ${E.length?`<div class="w"><table><tr><th>الاسم</th><th>الفرع</th><th>الحالة</th><th>الفترات (دخول←خروج)</th><th>خارج النطاق</th><th>GPS مقفول</th></tr>${rows}</table></div>`:'<div class="empty">لا يوجد موظفين مسجلين في هذا الفرع</div>'}
     </div>
     <div class="c">
       <h3>📍 مواقع الفروع (GPS)</h3>
@@ -746,15 +835,18 @@ function admin(){
         <div><label class="f">المرتب الشهري (ج.م)</label><input id="es" type="number" placeholder="0"></div>
       </div>
       <div class="row">
-        <div><label class="f">ميعاد الحضور</label><input id="et" type="time" value="09:00"></div>
-        <div><label class="f">ميعاد الانصراف</label><input id="eout" type="time" value="17:00"></div>
+        <div><label class="f">ميعاد حضور افتراضي</label><input id="et" type="time" value="09:00"></div>
+        <div><label class="f">ميعاد انصراف افتراضي</label><input id="eout" type="time" value="17:00"></div>
       </div>
       <button onclick="V('en')&&V('ep')?save('/emp','POST',{name:V('en'),pin:V('ep'),branch:V('ebr')||'b1',salary:V('es'),start:V('et'),end:V('eout')},'تم إضافة العامل'):alert('الاسم والرقم مطلوبين')">➕ إضافة العامل</button>
     </div>
     <div class="c">
       <h3>👥 قائمة العاملين (${E.length})</h3>
       ${branchFilterBar()}
-      ${E.map(([i,e])=>`<div class="emp-card">
+      ${E.map(([i,e])=>{
+        const isEditing=editSchedId===i;
+        const todaySc=empSched(e,new Date());
+        return `<div class="emp-card">
         <div class="emp-head">
           <b>${esc(e.name)}</b>
           <div style="display:flex;gap:4px">
@@ -762,15 +854,29 @@ function admin(){
             <span class="badge ${e.dev?'b-ok':'b-warn'}">${e.dev?'📱 مربوط':'غير مربوط'}</span>
           </div>
         </div>
-        <small>🔐 رقم: <b>${esc(e.pin)}</b> | ⏰ حضور: <b>${e.start||'09:00'}</b> | 🚪 انصراف: <b>${e.end||'17:00'}</b> | 💰 مرتب: <b>${e.salary||0} ج.م</b></small>
+        <small>🔐 رقم: <b>${esc(e.pin)}</b> | ⏰ اليوم: <b>${todaySc.off?'إجازة':todaySc.start+'←'+todaySc.end}</b> | 💰 مرتب: <b>${e.salary||0} ج.م</b></small>
         <div class="row">
           <select style="margin:0;padding:6px 8px;font-size:13px" onchange="save('/emp/${i}','PATCH',{branch:this.value},'تم نقل الموظف لفرع '+this.options[this.selectedIndex].text)">
             ${BRANCHES.map(b=>`<option value="${b.id}" ${empBrId(e)==b.id?'selected':''}>فرع ${b.name}</option>`).join('')}
           </select>
-          <button class="ghost sm" onclick="save('/emp/${i}/dev','DELETE',undefined,'تم فك ربط الموبايل')">🔓 فك الربط</button>
-          <button class="red sm" onclick="confirm('حذف العامل؟')&&save('/emp/${i}','DELETE',undefined,'تم حذف العامل')">🗑️ حذف</button>
+          <button class="ghost sm" onclick="editSchedId='${isEditing?'':i}';render()">${isEditing?'إغلاق الجدول':'📅 المواعيد'}</button>
+          <button class="ghost sm" onclick="save('/emp/${i}/dev','DELETE',undefined,'تم فك ربط الموبايل')">🔓 فك</button>
+          <button class="red sm" onclick="confirm('حذف العامل؟')&&save('/emp/${i}','DELETE',undefined,'تم حذف العامل')">🗑️</button>
         </div>
-      </div>`).join('')||'<div class="empty">لا يوجد عاملين مسجلين</div>'}
+        ${isEditing?`<div class="sched-grid">
+          ${DAYS.map(d=>{
+            const sc=e.week?.[d.k]||{start:e.start||'09:00',end:e.end||'17:00',off:false};
+            return `<div class="sched-row">
+              <b>${d.n}</b>
+              <input id="ws_${i}_${d.k}" type="time" value="${sc.start}">
+              <input id="we_${i}_${d.k}" type="time" value="${sc.end}">
+              <label><input id="wo_${i}_${d.k}" type="checkbox" ${sc.off?'checked':''}>إجازة</label>
+            </div>`;
+          }).join('')}
+          <button class="sm" onclick="saveWeekSched('${i}')">💾 حفظ جدول الأسبوع</button>
+        </div>`:''}
+      </div>`;
+      }).join('')||'<div class="empty">لا يوجد عاملين مسجلين</div>'}
     </div>`;
   }
 
@@ -878,9 +984,14 @@ function admin(){
   if(window.Chart){
     const cc=chartColors();
     if(tab=='today'&&$('todayChart')){
-      const k=ymd(new Date);
       let pr=0,lf=0,ab=0;
-      E.forEach(([i])=>{const r=openRec(i)?.r||D.att[k.slice(0,7)]?.[i]?.[k.slice(8)];if(r?.in&&!r?.out)pr++;else if(r?.out)lf++;else ab++;});
+      const k=ymd(new Date);
+      E.forEach(([i])=>{
+        const op=openRec(i);
+        const r=D.att[k.slice(0,7)]?.[i]?.[k.slice(8)];
+        const ss=getSessions(r);
+        if(op)pr++;else if(ss.length)lf++;else ab++;
+      });
       charts.push(new Chart($('todayChart'),{
         type:'doughnut',
         data:{labels:['حاضر الآن','انصرف','غائب'],datasets:[{data:[pr,lf,ab],backgroundColor:['#0b7a5c','#2563eb','#dc2626'],borderWidth:0}]},
